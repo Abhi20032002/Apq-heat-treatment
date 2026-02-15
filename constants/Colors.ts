@@ -1,19 +1,30 @@
-const tintColorLight = '#2f95dc';
-const tintColorDark = '#fff';
+const tintColorLight = '#22c55e';
+const tintColorDark = '#22c55e'; // Green tint like in the sample
 
-export default {
+export const Colors = {
   light: {
-    text: '#000',
+    text: '#11181C',
     background: '#fff',
     tint: tintColorLight,
-    tabIconDefault: '#ccc',
+    icon: '#687076',
+    tabIconDefault: '#687076',
     tabIconSelected: tintColorLight,
+    card: '#f8f9fa',
+    border: '#e1e4e8',
   },
   dark: {
-    text: '#fff',
-    background: '#000',
+    text: '#ECEDEE',
+    background: '#121212', // Deep charcoal
     tint: tintColorDark,
-    tabIconDefault: '#ccc',
+    icon: '#9BA1A6',
+    tabIconDefault: '#9BA1A6',
     tabIconSelected: tintColorDark,
+    card: '#1E1E1E', // Lighter dark for cards
+    border: '#333333',
+    error: '#ef4444',
+    success: '#22c55e',
+    accent: '#3b82f6',
   },
 };
+
+export default Colors;
