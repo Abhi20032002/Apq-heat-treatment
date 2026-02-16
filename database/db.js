@@ -34,6 +34,22 @@ export const initDb = async () => {
             FOREIGN KEY (employeeId) REFERENCES employees (id) ON DELETE CASCADE,
             UNIQUE(employeeId, date, shift)
         );
+
+        CREATE TABLE IF NOT EXISTS stock_categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT UNIQUE NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS stock_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            categoryId INTEGER NOT NULL,
+            quantity INTEGER NOT NULL DEFAULT 0,
+            minThreshold INTEGER NOT NULL DEFAULT 0,
+            lastCheckedDate TEXT,
+            notes TEXT,
+            FOREIGN KEY (categoryId) REFERENCES stock_categories (id) ON DELETE CASCADE
+        );
     `);
 
     console.log('Database initialized successfully');

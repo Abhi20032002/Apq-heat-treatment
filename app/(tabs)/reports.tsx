@@ -11,11 +11,12 @@ import {
 } from 'react-native';
 import Colors from '../../constants/Colors';
 import { getAllEmployees, getDailyReport, getMonthlyReport } from '../../database/repository';
+import { getStockSummary } from '../../database/stockRepository';
 
 const { width } = Dimensions.get('window');
 
 export default function ReportsScreen() {
-    const [reportType, setReportType] = useState('Daily'); // 'Daily' | 'Monthly'
+    const [reportType, setReportType] = useState('Daily'); // 'Daily' | 'Monthly' | 'Stock'
     const [date, setDate] = useState(new Date());
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [dailyStats, setDailyStats] = useState({
@@ -25,7 +26,8 @@ export default function ReportsScreen() {
         dayShift: 0,
         nightShift: 0
     });
-    const [monthlyData, setMonthlyData] = useState([]);
+    const [monthlyData, setMonthlyData] = useState<any[]>([]);
+    const [stockStats, setStockStats] = useState<any>(null);
 
     useEffect(() => {
         loadReports();
@@ -33,6 +35,12 @@ export default function ReportsScreen() {
 
     const loadReports = async () => {
         try {
+            if (reportType === 'Stock') {
+                const stats = await getStockSummary();
+                setStockStats(stats);
+                return;
+            }
+
             const emps = await getAllEmployees();
             const totalCount = emps.length;
 
@@ -45,7 +53,7 @@ export default function ReportsScreen() {
                 let day = 0;
                 let night = 0;
 
-                stats.forEach(s => {
+                stats.forEach((s: any) => {
                     if (s.status === 'Present') present += s.count;
                     if (s.status === 'Absent') absent += s.count;
                     if (s.shift === 'Day') day += s.count;
@@ -59,7 +67,7 @@ export default function ReportsScreen() {
                     dayShift: day,
                     nightShift: night
                 });
-            } else {
+            } else if (reportType === 'Monthly') {
                 const monthYear = date.toISOString().slice(0, 7); // 'YYYY-MM'
                 const data = await getMonthlyReport(monthYear);
                 setMonthlyData(data);
@@ -69,7 +77,7 @@ export default function ReportsScreen() {
         }
     };
 
-    const handleDateChange = (event, selectedDate) => {
+    const handleDateChange = (event: any, selectedDate?: Date) => {
         setShowDatePicker(false);
         if (selectedDate) {
             setDate(selectedDate);
@@ -87,7 +95,7 @@ export default function ReportsScreen() {
                     <Text style={styles.statLabel}>Present</Text>
                     <Text style={[styles.statValue, { color: Colors.dark.success }]}>{dailyStats.presentCount}</Text>
                 </View>
-                <View style={styles.statCard}>
+                <View style={[styles.statCard]}>
                     <Text style={styles.statLabel}>Absent</Text>
                     <Text style={[styles.statValue, { color: Colors.dark.error }]}>{dailyStats.absentCount}</Text>
                 </View>
@@ -115,7 +123,7 @@ export default function ReportsScreen() {
             {monthlyData.length === 0 ? (
                 <Text style={styles.emptyText}>No data for this month.</Text>
             ) : (
-                monthlyData.map((item, index) => (
+                monthlyData.map((item: any, index: number) => (
                     <View key={index} style={styles.monthlyCard}>
                         <View>
                             <Text style={styles.empName}>{item.firstName} {item.lastName}</Text>
@@ -137,6 +145,48 @@ export default function ReportsScreen() {
         </View>
     );
 
+    const renderStockReport = () => (
+        <View style={styles.content}>
+            {stockStats ? (
+                <>
+                    <View style={styles.statsGrid}>
+                        <View style={[styles.statCard, { width: width - 32 }]}>
+                            <Text style={styles.statLabel}>Total Stock Items</Text>
+                            <Text style={styles.statValue}>{stockStats.total}</Text>
+                        </View>
+                        <View style={styles.statCard}>
+                            <Text style={styles.statLabel}>Low Stock</Text>
+                            <Text style={[styles.statValue, { color: Colors.dark.error }]}>{stockStats.lowStock}</Text>
+                        </View>
+                        <View style={styles.statCard}>
+                            <Text style={styles.statLabel}>Checked (Month)</Text>
+                            <Text style={[styles.statValue, { color: Colors.dark.tint }]}>{stockStats.checkedThisMonth}</Text>
+                        </View>
+                    </View>
+
+                    <Text style={[styles.sectionTitle, { marginTop: 24, marginBottom: 12 }]}>Category Breakdown</Text>
+                    {stockStats.categoryStats.map((item: any, index: number) => (
+                        <View key={index} style={styles.monthlyCard}>
+                            <Text style={styles.empName}>{item.name}</Text>
+                            <Text style={[styles.statValue, { fontSize: 18 }]}>{item.count} items</Text>
+                        </View>
+                    ))}
+                </>
+            ) : (
+                <Text style={styles.emptyText}>Loading stock data...</Text>
+            )}
+        </View>
+    );
+
+    const renderContent = () => {
+        switch (reportType) {
+            case 'Daily': return renderDailyReport();
+            case 'Monthly': return renderMonthlyReport();
+            case 'Stock': return renderStockReport();
+            default: return null;
+        }
+    };
+
     return (
         <ScrollView style={styles.container}>
             <View style={styles.header}>
@@ -153,23 +203,31 @@ export default function ReportsScreen() {
                     >
                         <Text style={[styles.toggleText, reportType === 'Monthly' && styles.toggleActiveText]}>Monthly</Text>
                     </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.toggleBtn, reportType === 'Stock' && styles.toggleActive]}
+                        onPress={() => setReportType('Stock')}
+                    >
+                        <Text style={[styles.toggleText, reportType === 'Stock' && styles.toggleActiveText]}>Stock</Text>
+                    </TouchableOpacity>
                 </View>
 
-                <TouchableOpacity
-                    style={styles.dateSelector}
-                    onPress={() => setShowDatePicker(true)}
-                >
-                    <MaterialIcons name="event" size={20} color={Colors.dark.tint} />
-                    <Text style={styles.dateText}>
-                        {reportType === 'Daily'
-                            ? date.toDateString()
-                            : date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
-                    </Text>
-                    <MaterialIcons name="arrow-drop-down" size={24} color={Colors.dark.text} />
-                </TouchableOpacity>
+                {reportType !== 'Stock' && (
+                    <TouchableOpacity
+                        style={styles.dateSelector}
+                        onPress={() => setShowDatePicker(true)}
+                    >
+                        <MaterialIcons name="event" size={20} color={Colors.dark.tint} />
+                        <Text style={styles.dateText}>
+                            {reportType === 'Daily'
+                                ? date.toDateString()
+                                : date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+                        </Text>
+                        <MaterialIcons name="arrow-drop-down" size={24} color={Colors.dark.text} />
+                    </TouchableOpacity>
+                )}
             </View>
 
-            {reportType === 'Daily' ? renderDailyReport() : renderMonthlyReport()}
+            {renderContent()}
 
             {showDatePicker && (
                 <DateTimePicker
@@ -257,6 +315,11 @@ const styles = StyleSheet.create({
     statValue: {
         color: Colors.dark.text,
         fontSize: 24,
+        fontWeight: 'bold',
+    },
+    sectionTitle: {
+        color: Colors.dark.text,
+        fontSize: 18,
         fontWeight: 'bold',
     },
     infoBox: {
