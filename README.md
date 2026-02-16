@@ -1,15 +1,17 @@
-# Attendance Tracking App 📱
+# APQ heat treatment - Attendance & Stock App 📱
 
-A modern, offline-first mobile application for managers to track employee attendance. Built with **React Native**, **Expo**, and **SQLite**.
+A modern, offline-first mobile application for managers to track employee attendance and inventory stock. Built with **React Native**, **Expo**, and **SQLite**.
 
-![App Preview](https://via.placeholder.com/800x400.png?text=Attendance+Tracking+App+Dark+Theme)
+![App Preview](https://via.placeholder.com/800x400.png?text=APQ+Heat+Treatment+App+Dark+Theme)
 
-## ✨ Features
+## ✨ Features (v2)
 
 - **🔐 Manager Authentication**: Secure login for manager use only (Persisted state).
 - **👥 Employee Management**: Add, view, and delete employees with auto-generated IDs (EMP001, EMP002...).
 - **🗓 Attendance Marking**: Mark attendance by date and shift (Day/Night) with a clean toggle interface.
-- **📊 Daily & Monthly Reports**: Instant summaries of attendance counts and individual employee history.
+- **📊 Detailed Reports**: Daily, Monthly, and **Stock Summary** reports with category-wise breakdown.
+- **📦 Stock Checklist**: Full inventory module to track items, categories, and low stock alerts.
+- **✅ Stock Quick-Check**: Easily mark items as checked to update maintenance dates.
 - **🌙 Premium Dark Theme**: A sleek, modern UI designed for performance and readability.
 - **📡 Offline-First**: Fully functional without internet using local SQLite storage.
 
