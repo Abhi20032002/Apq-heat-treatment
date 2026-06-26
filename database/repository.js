@@ -74,3 +74,24 @@ export const getMonthlyReport = async (yearMonth) => {
         [`${yearMonth}%`]
     );
 };
+
+export const getMonthlyAttendanceForPDF = async (yearMonth) => {
+    const db = await getDb();
+    // Returns employee name, dominant shift, and attendance count for PDF report
+    return await db.getAllAsync(
+        `SELECT 
+            e.firstName || ' ' || e.lastName AS employeeName,
+            COALESCE(
+                (SELECT a2.shift FROM attendance a2 
+                 WHERE a2.employeeId = e.id AND a2.date LIKE ? AND a2.status = 'Present'
+                 GROUP BY a2.shift ORDER BY COUNT(*) DESC LIMIT 1),
+                'Day Shift'
+            ) AS shiftType,
+            SUM(CASE WHEN a.status = 'Present' THEN 1 ELSE 0 END) AS attendanceCount
+         FROM employees e
+         LEFT JOIN attendance a ON e.id = a.employeeId AND a.date LIKE ?
+         GROUP BY e.id
+         ORDER BY e.firstName ASC`,
+        [`${yearMonth}%`, `${yearMonth}%`]
+    );
+};
