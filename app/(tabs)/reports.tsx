@@ -1,7 +1,11 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
 import React, { useEffect, useState } from 'react';
 import {
+    ActivityIndicator,
+    Alert,
     Dimensions,
     ScrollView,
     StyleSheet,
@@ -10,7 +14,7 @@ import {
     View
 } from 'react-native';
 import Colors from '../../constants/Colors';
-import { getAllEmployees, getDailyReport, getMonthlyReport } from '../../database/repository';
+import { getAllEmployees, getDailyReport, getMonthlyAttendanceForPDF, getMonthlyReport } from '../../database/repository';
 import { getStockSummary } from '../../database/stockRepository';
 
 const { width } = Dimensions.get('window');
@@ -28,6 +32,11 @@ export default function ReportsScreen() {
     });
     const [monthlyData, setMonthlyData] = useState<any[]>([]);
     const [stockStats, setStockStats] = useState<any>(null);
+
+    // PDF report states
+    const [showReportPicker, setShowReportPicker] = useState(false);
+    const [reportDate, setReportDate] = useState(new Date());
+    const [generating, setGenerating] = useState(false);
 
     useEffect(() => {
         loadReports();
@@ -81,6 +90,143 @@ export default function ReportsScreen() {
         setShowDatePicker(false);
         if (selectedDate) {
             setDate(selectedDate);
+        }
+    };
+
+    const handleReportDateChange = (event: any, selectedDate?: Date) => {
+        setShowReportPicker(false);
+        if (selectedDate) {
+            setReportDate(selectedDate);
+            generatePDFReport(selectedDate);
+        }
+    };
+
+    const formatShiftType = (shift: string) => {
+        if (!shift) return 'Day Shift';
+        if (shift === 'Day' || shift === 'Day Shift') return 'Day Shift';
+        if (shift === 'Night' || shift === 'Night Shift') return 'Night Shift';
+        return shift + ' Shift';
+    };
+
+    const generatePDFReport = async (selectedDate: Date) => {
+        setGenerating(true);
+        try {
+            const yearMonth = selectedDate.toISOString().slice(0, 7);
+            const data = await getMonthlyAttendanceForPDF(yearMonth);
+
+            const monthName = selectedDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+            const today = new Date();
+            const generatedDate = `${String(today.getDate()).padStart(2, '0')}-${String(today.getMonth() + 1).padStart(2, '0')}-${today.getFullYear()}`;
+
+            // Build table rows
+            const tableRows = data.map((item: any) => `
+                <tr>
+                    <td style="padding: 10px 14px; border-bottom: 1px solid #ddd;">${item.employeeName}</td>
+                    <td style="padding: 10px 14px; border-bottom: 1px solid #ddd; text-align: center;">${formatShiftType(item.shiftType)}</td>
+                    <td style="padding: 10px 14px; border-bottom: 1px solid #ddd; text-align: center;">${item.attendanceCount} Days</td>
+                </tr>
+            `).join('');
+
+            const html = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <style>
+                    body {
+                        font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+                        margin: 40px;
+                        color: #333;
+                    }
+                    h1 {
+                        font-size: 26px;
+                        font-weight: bold;
+                        margin-bottom: 30px;
+                        color: #1a1a1a;
+                    }
+                    h2 {
+                        font-size: 18px;
+                        font-weight: bold;
+                        margin-bottom: 20px;
+                        color: #1a1a1a;
+                    }
+                    .generated-date {
+                        font-size: 13px;
+                        color: #555;
+                        margin-bottom: 20px;
+                    }
+                    table {
+                        width: 100%;
+                        border-collapse: collapse;
+                        margin-top: 10px;
+                        margin-bottom: 40px;
+                    }
+                    th {
+                        background-color: #d4d4a0;
+                        color: #333;
+                        padding: 12px 14px;
+                        text-align: left;
+                        font-size: 14px;
+                        font-weight: 600;
+                        border-bottom: 2px solid #bbb;
+                    }
+                    th:nth-child(2), th:nth-child(3) {
+                        text-align: center;
+                    }
+                    td {
+                        font-size: 14px;
+                        color: #444;
+                    }
+                    tr:nth-child(even) {
+                        background-color: #fafaf0;
+                    }
+                    tr:nth-child(odd) {
+                        background-color: #ffffff;
+                    }
+                    .footer {
+                        margin-top: 40px;
+                        padding-top: 20px;
+                        border-top: 1px solid #ddd;
+                        font-size: 12px;
+                        color: #777;
+                    }
+                </style>
+            </head>
+            <body>
+                <h1>APQ Heat Treatment Services</h1>
+                <h2>Monthly Employee Attendance Report - ${monthName}</h2>
+                <p class="generated-date">Report Generated On: ${generatedDate}</p>
+                
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Employee Name</th>
+                            <th>Shift Type</th>
+                            <th>Monthly Attendance Count</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${tableRows.length > 0 ? tableRows : '<tr><td colspan="3" style="padding: 20px; text-align: center; color: #999;">No attendance data for this month.</td></tr>'}
+                    </tbody>
+                </table>
+
+                <p class="footer">This is a system generated report from APQ Heat Treatment Attendance System.</p>
+            </body>
+            </html>
+            `;
+
+            const { uri } = await Print.printToFileAsync({ html });
+            await Sharing.shareAsync(uri, {
+                UTI: '.pdf',
+                mimeType: 'application/pdf',
+                dialogTitle: `Attendance Report - ${monthName}`,
+            });
+        } catch (e) {
+            console.error('PDF generation error:', e);
+            Alert.alert('Error', 'Failed to generate report. Please try again.');
+        } finally {
+            setGenerating(false);
         }
     };
 
@@ -142,6 +288,22 @@ export default function ReportsScreen() {
                     </View>
                 ))
             )}
+
+            {/* Generate Report Button */}
+            <TouchableOpacity
+                style={styles.generateBtn}
+                onPress={() => setShowReportPicker(true)}
+                disabled={generating}
+            >
+                {generating ? (
+                    <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                    <>
+                        <MaterialIcons name="picture-as-pdf" size={22} color="#fff" />
+                        <Text style={styles.generateBtnText}>Generate Report</Text>
+                    </>
+                )}
+            </TouchableOpacity>
         </View>
     );
 
@@ -235,6 +397,16 @@ export default function ReportsScreen() {
                     mode="date"
                     display="default"
                     onChange={handleDateChange}
+                    maximumDate={new Date()}
+                />
+            )}
+
+            {showReportPicker && (
+                <DateTimePicker
+                    value={reportDate}
+                    mode="date"
+                    display="default"
+                    onChange={handleReportDateChange}
                     maximumDate={new Date()}
                 />
             )}
@@ -375,5 +547,26 @@ const styles = StyleSheet.create({
         color: '#666',
         textAlign: 'center',
         marginTop: 40,
-    }
+    },
+    generateBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: Colors.dark.tint,
+        paddingVertical: 14,
+        paddingHorizontal: 24,
+        borderRadius: 12,
+        marginTop: 20,
+        gap: 10,
+        shadowColor: Colors.dark.tint,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+        elevation: 4,
+    },
+    generateBtnText: {
+        color: '#fff',
+        fontSize: 16,
+        fontWeight: 'bold',
+    },
 });

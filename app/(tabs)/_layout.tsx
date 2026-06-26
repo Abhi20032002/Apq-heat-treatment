@@ -46,6 +46,13 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="qrcode"
+        options={{
+          title: 'QR Code',
+          tabBarIcon: ({ color }) => <MaterialIcons name="qr-code-2" size={28} color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="stock"
         options={{
           title: 'Stock',
